@@ -136,3 +136,27 @@ test('mixed garden reports split revenue discounts and payments proportionally w
  context.gardens=stockGardens;assert.ok(context.validDelivery(order));
  assert.equal(context.validDelivery({...order,orderItems:[{...lines[0],gardenId:'outside'},{...lines[1]}]}),false);
 });
+
+test('legacy 179 kg sales without plots consume named-plot harvest and edits release only their own weight',()=>{
+ const records=[harvest('h1',source,123),harvest('h2',source,56)];
+ const orders=[50,73,56].map((weight,i)=>({id:'old-'+i,gardenId:source.gardenId,orderItems:[{group:source.group,weight,pricePerKg:25}]}));
+ const before=JSON.stringify({records,orders});
+ assert.equal(OrderModel.available(source,records,orders,stockGardens),0);
+ assert.equal(OrderModel.fitsStock([{...source,weight:179}],records,orders,stockGardens),false);
+ assert.equal(OrderModel.available(source,records,orders,stockGardens,'old-0'),50);
+ assert.ok(OrderModel.fitsStock([{...source,weight:50}],records,orders,stockGardens,'old-0'));
+ assert.equal(OrderModel.fitsStock([{...source,weight:50.001}],records,orders,stockGardens,'old-0'),false);
+ assert.equal(JSON.stringify({records,orders}),before);
+});
+
+test('legacy shared liabilities cannot be spent twice across plots or grades',()=>{
+ const second={...source,plot:'แปลง 2',plotId:'p2'};
+ const records=[harvest('a',source,10),harvest('b',second,10)];
+ const old={id:'old',gardenId:source.gardenId,orderItems:[{group:source.group,weight:12,pricePerKg:1}]};
+ assert.equal(OrderModel.available(source,records,[old],stockGardens),8);
+ assert.equal(OrderModel.fitsStock([{...source,weight:5},{...second,weight:4}],records,[old],stockGardens),false);
+ assert.ok(OrderModel.fitsStock([{...source,weight:4},{...second,weight:4}],records,[old],stockGardens));
+ const ungraded={id:'aggregate',gardenId:source.gardenId,weight:20,pricePerKg:1};
+ assert.equal(OrderModel.available(source,records,[ungraded],stockGardens),0);
+ assert.equal(OrderModel.available({...source,gardenId:'garden-2',plotId:'p3'},stockRecords,[old],stockGardens),40);
+});

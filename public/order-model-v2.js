@@ -70,17 +70,26 @@ window.OrderModel = {
   },
   available(item, records, orders, gardens, excludeId=null, draft=[], index=-1) {
     const key=this.stockKey(item,gardens), stock=this.stock(records,orders,gardens,excludeId);
-    const reserved=draft.reduce((sum,line,i)=>sum+(i!==index&&this.stockKey(line,gardens)===key?Math.round((line.weight||0)*1000):0),0);
-    return Math.max(0,((stock.get(key)||0)-reserved)/1000);
+    // Unassigned historical sales still consume garden/grade stock. Do not
+    // invent a source plot: enforce shared aggregate limits as well as the plot.
+    const matches=[
+      candidate=>candidate===key,
+      candidate=>{const [garden,,group]=JSON.parse(candidate);return garden===item.gardenId&&group===item.group;},
+      candidate=>JSON.parse(candidate)[0]===item.gardenId
+    ];
+    const limits=matches.map(match=>{
+      let balance=0;
+      for(const [candidate,weight] of stock)if(match(candidate))balance+=weight;
+      for(const [i,line] of draft.entries())if(i!==index&&match(this.stockKey(line,gardens)))balance-=Math.round((line.weight||0)*1000);
+      return balance;
+    });
+    return Math.max(0,Math.min(...limits)/1000);
   },
   fitsStock(items, records, orders, gardens, excludeId=null) {
-    const balances=this.stock(records,orders,gardens,excludeId);
-    const used=new Map();
     for(const item of items){
       if(!Number.isFinite(item.weight)||item.weight<=0||!gardens.some(g=>g.id===item.gardenId)||typeof item.plot!=='string')return false;
-      const key=this.stockKey(item,gardens);used.set(key,(used.get(key)||0)+Math.round(item.weight*1000));
     }
-    return [...used].every(([key,weight])=>weight<=(balances.get(key)||0));
+    return items.every((item,index)=>Math.round(item.weight*1000)<=Math.round(this.available(item,records,orders,gardens,excludeId,items,index)*1000));
   },
   validExtras(order) {
     if (order.contactChannel !== undefined && !['', 'facebook', 'phone', 'walkin'].includes(order.contactChannel)) return false;
