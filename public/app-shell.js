@@ -104,12 +104,24 @@ window.AppShell = (() => {
     const email = user.email || '';
     const name = String(user.user_metadata?.full_name || '').trim() || email || 'บัญชีของฉัน';
     const labels = { owner: 'เจ้าของสวน', admin: 'ผู้ดูแล', member: 'สมาชิก', viewer: 'ดูข้อมูล' };
-    byId('accountAvatar').textContent = [...name][0].toLocaleUpperCase();
+    const avatar=byId('accountAvatar');
+    const changed=avatar.dataset.userId!==user.id;
+    avatar.dataset.userId=user.id;avatar.dataset.initial=[...name][0].toLocaleUpperCase();
+    if(changed||!avatar.querySelector('img'))avatar.textContent=avatar.dataset.initial;
     byId('accountName').textContent = name;
     byId('accountEmail').textContent = email;
     byId('accountEmail').hidden = !email;
     byId('accountRole').textContent = platformAdmin ? 'Super Admin' : labels[role] || role;
     account.hidden = false;
+  }
+
+  function setAccountPhoto(id,url='') {
+    const avatar=byId('accountAvatar');
+    if(!id||avatar.dataset.userId!==id)return;
+    if(!url||!url.startsWith('blob:')){avatar.textContent=avatar.dataset.initial||'บ';return;}
+    const image=document.createElement('img');image.src=url;image.alt='';
+    image.onerror=()=>{if(avatar.firstElementChild===image)avatar.textContent=avatar.dataset.initial||'บ';};
+    avatar.replaceChildren(image);
   }
 
   function setCloudStatus(message = '', state = 'local') {
@@ -170,7 +182,7 @@ window.AppShell = (() => {
     if (hadDrawer || sidebar.inert && sidebar.contains(document.activeElement)) headerToggle.focus();
   });
   updateNavigation();
-  return { setPage, setGate, setAccount, setCloudStatus };
+  return { setPage, setGate, setAccount, setAccountPhoto, setCloudStatus };
 })();
 
 (() => {
