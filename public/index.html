@@ -1373,12 +1373,44 @@ const status=(msg,state='error')=>{if(state==='error')cloudReadState='error';els
  async function api(path,opts={}){try{return await request(path,{...opts,token:await token()});}catch(e){if(e.status!==401||reauth)throw e;return request(path,{...opts,token:await token(true)});}}
  const endpoint='/rest/v1/suanjai_workspaces';
  async function resolveWorkspace(){const controls=await api('/rest/v1/suanjai_account_controls?select=suspended&user_id=eq.'+encodeURIComponent(session.user.id));if(!Array.isArray(controls)||controls.some(c=>c.suspended))throw Error('บัญชีถูกระงับหรือไม่สามารถตรวจสอบสิทธิ์ได้');const adminRows=await api('/rest/v1/suanjai_platform_admins?select=user_id&user_id=eq.'+encodeURIComponent(session.user.id));isPlatformAdmin=Array.isArray(adminRows)&&adminRows.some(x=>x.user_id===session.user.id);const rows=await api('/rest/v1/suanjai_workspace_memberships?select=workspace_owner_id,role&user_id=eq.'+encodeURIComponent(session.user.id));if(!Array.isArray(rows)||rows.length!==1)throw Error('บัญชีนี้ไม่มี Workspace ที่ได้รับอนุญาต กรุณาติดต่อผู้ดูแล');workspaceOwnerId=rows[0].workspace_owner_id;memberRole=rows[0].role;const previous=getCompatRaw(workspaceKey());if(previous&&previous!==workspaceOwnerId)throw Error('Workspace เปลี่ยนแปลง กรุณาติดต่อผู้ดูแลเพื่อรักษาข้อมูลในเครื่อง');localStorage.setItem(workspaceKey(),workspaceOwnerId);$('adminHead').hidden=!isPlatformAdmin;$('passwordHead').hidden=false;$('profileHead').hidden=false;$('logoutHead').hidden=false;$('platformAdminPanel').hidden=!isPlatformAdmin;$('adminDirectory').hidden=!isPlatformAdmin;$('adminAuditPanel').hidden=!isPlatformAdmin;$('cloudRole').textContent='บทบาท: '+memberRole+(isPlatformAdmin?' · Super Admin':'');window.AppShell?.setAccount(session.user,memberRole,isPlatformAdmin);window.ProfilePhotoEditor?.setAccount(session.user);$('memberPanel').hidden=!['owner','admin'].includes(memberRole);}
- async function readRemote(){const rows=await api(endpoint+'?select=revision,last_op,payload,updated_at&owner_id=eq.'+encodeURIComponent(workspaceOwnerId||session.user.id));if(!Array.isArray(rows)||rows.length>1)throw Error('ผลลัพธ์ฐานข้อมูลผิดปกติ');if(rows.length===0){gate(true,'ไม่มีสิทธิ์เข้าถึง Workspace กรุณาติดต่อผู้ดูแล');reauth=true;throw Error('Workspace unavailable');}const r=rows[0];if(!Number.isInteger(r.revision)||r.revision<0||!validState(r.payload))throw Error('ข้อมูล Cloud ไม่ผ่านการตรวจสอบ');return r;}
+ async function readRemote(includePayload=true){const fields=includePayload?'revision,last_op,payload,updated_at':'revision,last_op';const rows=await api(endpoint+'?select='+fields+'&owner_id=eq.'+encodeURIComponent(workspaceOwnerId||session.user.id));if(!Array.isArray(rows)||rows.length>1)throw Error('ผลลัพธ์ฐานข้อมูลผิดปกติ');if(rows.length===0){gate(true,'ไม่มีสิทธิ์เข้าถึง Workspace กรุณาติดต่อผู้ดูแล');reauth=true;throw Error('Workspace unavailable');}const r=rows[0];if(!r||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.last_op!=='string'||!r.last_op.length||r.last_op.length>128||(includePayload&&!validState(r.payload)))throw Error('ข้อมูล Cloud ไม่ผ่านการตรวจสอบ');return r;}
  async function writeRemote(snap){const body={owner_id:workspaceOwnerId||session.user.id,revision:snap.base+1,last_op:snap.op,payload:snap.data};if(new TextEncoder().encode(JSON.stringify(snap.data)).length>2800000)throw Error('ข้อมูลเกินขนาดที่รองรับ กรุณาสำรองและติดต่อผู้ดูแล');try{const rows=await api(endpoint+(snap.base?'?owner_id=eq.'+encodeURIComponent(workspaceOwnerId||session.user.id)+'&revision=eq.'+snap.base:''),{method:snap.base?'PATCH':'POST',body,prefer:'return=representation'});return rows?.[0]||null;}catch(e){if(e.status===409)return null;throw e;}}
  function acknowledge(snap,remote){if(!env)return;const same=env.op===snap.op;saveEnv({...env,base:remote.revision,dirty:!same, syncedAt:new Date().toISOString()});status(same?'ซิงก์สำเร็จ • '+new Date().toLocaleTimeString('th-TH'):'มีข้อมูลใหม่รอซิงก์',same?'connected':'pending');if(!same)schedule();}
  function acceptRemote(remote){saveEnv({base:remote.revision,op:remote.last_op||uid(),dirty:false,data:normalize(remote.payload),syncedAt:new Date().toISOString()});apply(env.data);refresh();gate(false);status('ซิงก์สำเร็จ • '+new Date().toLocaleTimeString('th-TH'),'connected');}
  function formsOpen(){return ['gardenEditor','orderEditor','expenseForm','taskForm'].some(id=>!$(id).hidden)||!$('record').hidden;}
- async function sync(manual=false){if(!ready||!session||!locked||busy||reauth||cacheBlocked)return;if(conflict){status('ข้อมูลขัดแย้ง • ไปที่จัดการข้อมูลเพื่อแก้ไข');return;}if(!navigator.onLine){status(env?.dirty?'ออฟไลน์ • มีข้อมูลรอซิงก์':'ออฟไลน์ • ใช้ข้อมูลในเครื่อง','offline');return;}busy=true;status('กำลังซิงก์…','syncing');try{const remote=await readRemote();gate(false);if(!env){acceptRemote(remote);return;}if(env.dirty){const snap=env;if(remote.last_op===snap.op&&remote.revision>snap.base){acknowledge(snap,remote);return;}if(remote.revision!==snap.base){showConflict(remote);return;}const result=await writeRemote(snap);if(!result){const latest=await readRemote();if(latest.last_op===snap.op){acknowledge(snap,latest);return;}showConflict(latest);return;}acknowledge(snap,result);}else if(remote.revision!==env.base){if(formsOpen()){status('มีข้อมูลใหม่บน Cloud • ปิดฟอร์มก่อนซิงก์');return;}acceptRemote(remote);}else status('ข้อมูลตรงกับ Cloud','connected');}catch(e){status(reauth?'ต้องเข้าสู่ระบบใหม่':'ซิงก์ไม่สำเร็จ • ข้อมูลในเครื่องยังอยู่: '+String(e.message).slice(0,160));}finally{busy=false;}}
+ async function sync(manual=false){
+  if(!ready||!session||!locked||busy||reauth||cacheBlocked)return;
+  if(conflict){status('ข้อมูลขัดแย้ง • ไปที่จัดการข้อมูลเพื่อแก้ไข');return;}
+  if(!navigator.onLine){status(env?.dirty?'ออฟไลน์ • มีข้อมูลรอซิงก์':'ออฟไลน์ • ใช้ข้อมูลในเครื่อง','offline');return;}
+  busy=true;status('กำลังซิงก์…','syncing');
+  try{
+   const head=await readRemote(false);
+   if(!env){acceptRemote(await readRemote());return;}
+   gate(false);
+   if(env.dirty){
+    const snap=env;
+    if(head.last_op===snap.op&&head.revision>snap.base){acknowledge(snap,head);return;}
+    if(head.revision!==snap.base){
+     const latest=await readRemote();
+     if(latest.last_op===snap.op&&latest.revision>snap.base){acknowledge(snap,latest);return;}
+     showConflict(latest);return;
+    }
+    const result=await writeRemote(snap);
+    if(!result){
+     const latest=await readRemote();
+     if(latest.last_op===snap.op){acknowledge(snap,latest);return;}
+     showConflict(latest);return;
+    }
+    acknowledge(snap,result);
+   }else if(head.revision!==env.base){
+    if(formsOpen()){status('มีข้อมูลใหม่บน Cloud • ปิดฟอร์มก่อนซิงก์');return;}
+    const latest=await readRemote();
+    if(formsOpen()){status('มีข้อมูลใหม่บน Cloud • ปิดฟอร์มก่อนซิงก์');return;}
+    acceptRemote(latest);
+   }else status('ข้อมูลตรงกับ Cloud','connected');
+  }catch(e){status(reauth?'ต้องเข้าสู่ระบบใหม่':'ซิงก์ไม่สำเร็จ • ข้อมูลในเครื่องยังอยู่: '+String(e.message).slice(0,160));}
+  finally{busy=false;}
+ }
  function schedule(){clearTimeout(timer);timer=setTimeout(()=>sync(),500);}
  async function signup(e){e?.preventDefault?.();$('cloudGateMessage').textContent='ระบบ SuanJai เป็นสมาชิกแบบปิด กรุณาติดต่อ Super Admin เพื่อขอบัญชี';return false;}
  async function resetPassword(e){e.preventDefault();if(busy)return;busy=true;try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:{email:$('resetEmail').value.trim()}});$('cloudGateMessage').textContent='หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์รีเซ็ตรหัสผ่านไปให้';$('cloudResetForm').reset();}catch(err){$('cloudGateMessage').textContent='ส่งคำขอไม่สำเร็จ: '+String(err.message).slice(0,160);}finally{busy=false;}}
