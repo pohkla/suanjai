@@ -16,7 +16,7 @@ test('app shell keeps garden workflow hooks and responsive navigation',()=>{
  const css=readFileSync("public/app-shell.css","utf8"); assert.match(css,/--sidebar-full: 232px/);
  assert.match(css,/@media \(max-width: 767px\)/);
  assert.match(h,/function renderGardens\(\)[\s\S]*gardenAreaTotal/);
- assert.match(readFileSync('public/sw.js','utf8'),/suanjai-v2\.2\.4-accounting-v2-r3/);
+ assert.match(readFileSync('public/sw.js','utf8'),/suanjai-v2\.2\.4-legacy-stock-r2/);
 });
 
 test('restoring a session starts with the login controls hidden', () => {
