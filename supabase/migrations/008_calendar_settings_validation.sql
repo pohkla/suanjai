@@ -30,4 +30,3 @@ end$$;
 revoke all on function public.suanjai_record_settings_valid(jsonb) from public,anon,authenticated;
 notify pgrst,'reload schema';
 commit;
-
