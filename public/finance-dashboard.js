@@ -113,6 +113,7 @@ window.createFinanceDashboard = function(d) {
     $('financeTransactions').innerHTML=transactionTable(result.rows);pages('financeTransactionPages',result,page=>transactionPage=page);
   }
   function render(){
+    if(d.ensure&&!d.ensure())return;
     filterFields();for(const row of [...d.getData().orders,...d.getData().expenses]){const year=row.date.slice(0,4);if(![...$('financeYear').options].some(option=>option.value===year))$('financeYear').add(new Option(String(Number(year)+543),year));}const range=d.range(),healthy=d.healthy();
     $('addExpense').disabled=!d.canWrite();
     const unavailable=!range||!healthy;
@@ -124,13 +125,13 @@ window.createFinanceDashboard = function(d) {
       $('financeReadMessage').textContent=!range?'กรุณาระบุช่วงวันที่ให้ถูกต้อง โดยวันที่เริ่มต้องไม่เกินวันที่สิ้นสุด':loading?'กำลังโหลดข้อมูลบัญชี…':'ไม่สามารถอ่านข้อมูลบัญชีได้ ข้อมูลเดิมยังไม่ถูกแทนที่ กรุณาลองใหม่';
       $('financeSkeleton').hidden=!loading;$('financeRetry').hidden=!!(!range||loading);return;
     }
-    const data=dataFor(range),s=summary(data),previous=summary(dataFor(M.move($('financePeriod').value,range,-1)));
+    const data=dataFor(range),s=summary(data),previousRange=M.move($('financePeriod').value,range,-1),previousAvailable=!d.comparisonAvailable||d.comparisonAvailable(previousRange),previous=previousAvailable?summary(dataFor(previousRange)):null;
     $('financeRange').textContent=d.formatDate(range[0])+' – '+d.formatDate(range[1])+' · '+($('financeGarden').value?d.gardenName($('financeGarden').value):'ทุกสวน');
     for(const [id,key] of [['Revenue','revenue'],['Costs','cost'],['Profit','profit'],['Receivable','due']]){
       $('finance'+id).textContent=money(s[key]);
       if(id!=='Receivable'){
-        const difference=M.change(s[key],previous[key]);
-        $('finance'+id+'Change').textContent=difference===null?'— เทียบช่วงก่อน':(difference>=0?'+':'')+fmt(difference)+'% จากช่วงก่อน';
+        const difference=previousAvailable?M.change(s[key],previous[key]):null;
+        $('finance'+id+'Change').textContent=!previousAvailable?'ไม่มีข้อมูลช่วงก่อนในเครื่อง':difference===null?'— เทียบช่วงก่อน':(difference>=0?'+':'')+fmt(difference)+'% จากช่วงก่อน';
       }
     }
     $('financeProfit').classList.toggle('negative',s.profit<0);

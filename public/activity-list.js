@@ -32,6 +32,7 @@ window.createActivityList = function(deps) {
     return {garden:$('activityGarden').value,type:$('activityType').value,search:$('activitySearch').value,start:$('activityStart').value,end:$('activityEnd').value,sort:$('activitySort').value,size:Number($('activityPageSize').value),page};
   }
   function render() {
+    if(deps.ensure&&!deps.ensure())return;
     const gardens=getGardens(),records=getRecords();
     const names=new Map(gardens.map(garden=>[garden.id,garden.name]));
     const selected=$('activityGarden').value;
@@ -43,10 +44,10 @@ window.createActivityList = function(deps) {
     $('activityResults').hidden=!healthy;
     $('activityListSummary').hidden=!healthy;
     if(!healthy)return;
-    const summary=ActivityListModel.summary(records,current.garden,ActivityListModel.bangkokToday());
+    const summary=deps.getSummary?.(current.garden)||ActivityListModel.summary(records,current.garden,ActivityListModel.bangkokToday());
     $('activityTodayCount').textContent=summary.today.toLocaleString('th-TH')+' กิจกรรม';
     $('activityMonthCount').textContent=summary.month.toLocaleString('th-TH')+' กิจกรรม';
-    $('activityLatestHarvest').textContent=summary.harvest?dateText(summary.harvest.date):'ยังไม่มีข้อมูล';
+    $('activityLatestHarvest').textContent=summary.harvestPending?'รอซิงก์เพื่อตรวจสอบ':summary.harvest?dateText(summary.harvest.date):'ยังไม่มีข้อมูล';
     $('activityLatestGarden').textContent=summary.harvest?names.get(summary.harvest.gardenId)||'':'';
     const result=ActivityListModel.query(records,gardens,current,describe,types);
     page=result.page;

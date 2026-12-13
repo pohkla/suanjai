@@ -61,6 +61,7 @@ window.OrderModel = {
     return JSON.stringify([item.gardenId,plotId?'id:'+plotId:'name:'+(item.plot||''),item.group]);
   },
   stock(records, orders, gardens, excludeId=null) {
+    const shared=window.RecordInventory?.(excludeId);if(shared)return shared;
     const balances=new Map();
     const add=(item,sign)=>{const key=this.stockKey(item,gardens);balances.set(key,(balances.get(key)||0)+sign*Math.round(item.weight*1000));};
     for(const record of records)if(record.type==='harvest')for(const item of record.detail.items)

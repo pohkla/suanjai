@@ -17,7 +17,7 @@ test('reject invalid plots and totals without accepting corrupt snapshots',()=>{
 });
 test('offline shell launches and cache update removes old shell only',async()=>{
  const handlers={};const deleted=[];const cached=[];let fallback;
- const scope={self:{location:{origin:'http://localhost'},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}},URL,fetch:async()=>{throw Error('offline');},caches:{open:async()=>({addAll:async assets=>cached.push(...assets)}),keys:async()=>['suanjai-v2.2.4-garden-plots','suanjai-v2.2.4-revision-first-r1','other-app'],delete:async key=>deleted.push(key),match:async key=>{fallback=key;return 'cached shell';}}};
+ const scope={self:{location:{origin:'http://localhost'},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}},URL,fetch:async()=>{throw Error('offline');},caches:{open:async()=>({addAll:async assets=>cached.push(...assets)}),keys:async()=>['suanjai-v2.2.4-garden-plots','suanjai-v2.2.4-record-storage-r1','other-app'],delete:async key=>deleted.push(key),match:async key=>{fallback=key;return 'cached shell';}}};
  runInNewContext(readFileSync('public/sw.js','utf8'),scope);
  let pending;handlers.install({waitUntil:p=>pending=p});await pending;assert.ok(cached.includes('./index.html'));
  handlers.activate({waitUntil:p=>pending=p});await pending;assert.deepEqual(deleted,['suanjai-v2.2.4-garden-plots']);
