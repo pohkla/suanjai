@@ -48,8 +48,9 @@ test('pagination clamps after data changes and supports empty input',()=>{
 test('cloud write permission rejects viewer, blocked cache, missing session and pending operations',()=>{
  const source=readFileSync('public/index.html','utf8');
  const expression=source.match(/canWrite:[(][)]=>(.*?),readHealthy:/)[1];
- const writable=overrides=>runInNewContext(expression,{configured:true,session:{},env:{},locked:true,busy:false,cacheBlocked:false,reauth:false,memberRole:'member',...overrides});
+ const writable=overrides=>runInNewContext(expression,{configured:true,session:{},env:{},locked:true,busy:false,cacheBlocked:false,reauth:false,memberRole:'member',rowBridge:null,...overrides});
  assert.equal(writable({}),true);
  for(const denied of [{memberRole:'viewer'},{cacheBlocked:true},{busy:true},{reauth:true},{session:null},{env:null},{locked:false}])assert.equal(writable(denied),false);
  assert.equal(writable({configured:false}),true);
+ assert.equal(writable({rowBridge:{store:{canWrite:()=>false}}}),false);
 });

@@ -879,6 +879,8 @@ main .topline { gap: 12px; }
 }
 
 /* Private self-service profile photo editor. */
+.page.row-loading > * { visibility: hidden; }
+.page.row-loading { pointer-events: none; }
 .profile-photo-dialog { width: min(540px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font: 14px/1.6 var(--font-ui); }
 .profile-photo-dialog::backdrop { background: #153e2c66; }
 .profile-photo-heading h2 { margin: 0 0 6px; font-size: 22px; }
