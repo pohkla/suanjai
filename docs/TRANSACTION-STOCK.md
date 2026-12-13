@@ -2,6 +2,8 @@
 
 Status: implementation on `codex/transaction-stock`, stacked on record-storage PR #10. Not deployed. Requires migration 006 and the opt-in record-storage client; legacy snapshot mode does not gain this guarantee.
 
+Release compatibility addition: migration 008 fixes a PL/pgSQL variable/SQL alias collision in calendar task validation. It preserves existing task JSON and validation rules. A synthetic local PostgreSQL regression reproduces rejection before 008 and verifies completed/pending tasks, invalid task rejection, unchanged Owner activation/archive and ordinary writes after the fix. Apply 008 after 007 before activation; do not rerun 006.
+
 ## Behavior
 
 Saving an order reserves its weight immediately. Unsaved forms and offline pending orders do not reserve server stock until accepted. An offline request can therefore be rejected when another user has consumed the balance. Existing recoverable pending/conflict handling remains in place. There is no new draft expiry or shipping-status workflow.
