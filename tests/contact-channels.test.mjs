@@ -45,11 +45,29 @@ test('ordinary users cannot submit settings',async()=>{
 });
 test('service worker installs updated assets, removes older shell and launches cached shell offline',async()=>{
  const handlers={},deleted=[],assets=[];
- const caches={open:async()=>({addAll:async items=>assets.push(...items)}),keys:async()=>['suanjai-v2.2.4-record-storage-r1','suanjai-v2.2.4-order-pay-full-r1'],delete:async key=>deleted.push(key),match:async key=>'cached:'+key};
+ const caches={open:async()=>({addAll:async items=>assets.push(...items)}),keys:async()=>['suanjai-v2.2.4-record-storage-r1','suanjai-v2.2.4-contact-roles-r1'],delete:async key=>deleted.push(key),match:async key=>'cached:'+key};
  const self={location:{origin:'http://localhost'},addEventListener:(name,handler)=>{handlers[name]=handler;},skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  runInNewContext(readFileSync('public/sw.js','utf8'),{self,caches,URL,fetch:async()=>{throw Error('offline');}});
  let pending;handlers.install({waitUntil:p=>{pending=p;}});await pending;assert.ok(assets.includes('./contact-channels.js'));
  handlers.activate({waitUntil:p=>{pending=p;}});await pending;assert.deepEqual(deleted,['suanjai-v2.2.4-record-storage-r1']);
  handlers.fetch({request:{method:'GET',url:'http://localhost/',mode:'navigate'},respondWith:p=>{pending=p;}});assert.equal(await pending,'cached:./index.html');
  let intercepted=false;handlers.fetch({request:{method:'GET',url:'https://test.supabase.co/rest/v1/suanjai_contact_channels'},respondWith:()=>{intercepted=true;}});assert.equal(intercepted,false);
+});
+
+test('contact configuration grants workspace Owner/Admin and Super Admin with an active session',()=>{
+ const html=readFileSync('public/index.html','utf8');
+ const expression=html.match(/contactAdmin:\(\)=>(Boolean\(session&&workspaceOwnerId[^\n]*?\)\)),restore/)[1];
+ for(const memberRole of ['owner','admin','member','viewer'])for(const isPlatformAdmin of [true,false]){
+  const context={session:{},workspaceOwnerId:'workspace',reauth:false,memberRole,isPlatformAdmin};
+  assert.equal(runInNewContext(expression,context),isPlatformAdmin||['owner','admin'].includes(memberRole));
+  for(const deny of [{session:null},{workspaceOwnerId:null},{reauth:true}])assert.equal(runInNewContext(expression,{...context,...deny}),false);
+ }
+});
+test('Owner/Admin database policy checks own membership on both old and new rows and keeps suspension guard',()=>{
+ const sql=readFileSync('supabase/migrations/20261224074417_contact_owner_admin.sql','utf8');
+ assert.match(sql,/for update to authenticated/);assert.match(sql,/with check/);
+ assert.equal((sql.match(/suanjai_account_active\(\)/g)||[]).length,2);
+ assert.equal((sql.match(/suanjai_platform_admins where user_id=\(select auth.uid\(\)\)/g)||[]).length,2);
+ assert.equal((sql.match(/suanjai_workspace_memberships where user_id=\(select auth.uid\(\)\) and role in \('owner','admin'\)/g)||[]).length,2);
+ assert.doesNotMatch(sql,/security definer|grant .*service_role|role in \('owner','admin','member'/);
 });
