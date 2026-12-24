@@ -53,3 +53,21 @@ test('service worker installs updated assets, removes older shell and launches c
  handlers.fetch({request:{method:'GET',url:'http://localhost/',mode:'navigate'},respondWith:p=>{pending=p;}});assert.equal(await pending,'cached:./index.html');
  let intercepted=false;handlers.fetch({request:{method:'GET',url:'https://test.supabase.co/rest/v1/suanjai_contact_channels'},respondWith:()=>{intercepted=true;}});assert.equal(intercepted,false);
 });
+
+test('contact configuration grants workspace Owner/Admin and Super Admin with an active session',()=>{
+ const html=readFileSync('public/index.html','utf8');
+ const expression=html.match(/contactAdmin:\(\)=>(Boolean\(session&&workspaceOwnerId[^\n]*?\)\)),restore/)[1];
+ for(const memberRole of ['owner','admin','member','viewer'])for(const isPlatformAdmin of [true,false]){
+  const context={session:{},workspaceOwnerId:'workspace',reauth:false,memberRole,isPlatformAdmin};
+  assert.equal(runInNewContext(expression,context),isPlatformAdmin||['owner','admin'].includes(memberRole));
+  for(const deny of [{session:null},{workspaceOwnerId:null},{reauth:true}])assert.equal(runInNewContext(expression,{...context,...deny}),false);
+ }
+});
+test('Owner/Admin database policy checks own membership on both old and new rows and keeps suspension guard',()=>{
+ const sql=readFileSync('supabase/migrations/20261224074417_contact_owner_admin.sql','utf8');
+ assert.match(sql,/for update to authenticated/);assert.match(sql,/with check/);
+ assert.equal((sql.match(/suanjai_account_active\(\)/g)||[]).length,2);
+ assert.equal((sql.match(/suanjai_platform_admins where user_id=\(select auth.uid\(\)\)/g)||[]).length,2);
+ assert.equal((sql.match(/suanjai_workspace_memberships where user_id=\(select auth.uid\(\)\) and role in \('owner','admin'\)/g)||[]).length,2);
+ assert.doesNotMatch(sql,/security definer|grant .*service_role|role in \('owner','admin','member'/);
+});
