@@ -45,7 +45,7 @@ test('ordinary users cannot submit settings',async()=>{
 });
 test('service worker installs updated assets, removes older shell and launches cached shell offline',async()=>{
  const handlers={},deleted=[],assets=[];
- const caches={open:async()=>({addAll:async items=>assets.push(...items)}),keys:async()=>['suanjai-v2.2.4-record-storage-r1','suanjai-v2.2.4-order-pay-full-r1'],delete:async key=>deleted.push(key),match:async key=>'cached:'+key};
+ const caches={open:async()=>({addAll:async items=>assets.push(...items)}),keys:async()=>['suanjai-v2.2.4-record-storage-r1','suanjai-v2.2.4-other-activity-r1'],delete:async key=>deleted.push(key),match:async key=>'cached:'+key};
  const self={location:{origin:'http://localhost'},addEventListener:(name,handler)=>{handlers[name]=handler;},skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  runInNewContext(readFileSync('public/sw.js','utf8'),{self,caches,URL,fetch:async()=>{throw Error('offline');}});
  let pending;handlers.install({waitUntil:p=>{pending=p;}});await pending;assert.ok(assets.includes('./contact-channels.js'));
