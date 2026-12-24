@@ -11,3 +11,11 @@ Deployment order: 009_order_contact_channels; 20261224074417_contact_owner_admin
 Remaining UAT: signed-in Owner/Admin browser use, mobile activity entry/edit/export, two-device settings conflicts and real PWA update/offline restart. Automated shell simulation passed but is not a real-device test.
 
 Rollback: restore the prior Vercel production deployment for UI problems, but retain validators/readers that understand Other and area fields if users have saved those records. Restore the Super Admin-only channel UPDATE policy with a new migration if permissions must be reduced. Preserve channel table, snapshots and records. Previous production deployment before this release: dpl_HeaeydZkPTwfcXELqsLeM8qwKuQC (commit d3c7e856e00bc6d3ec2e3be410dc73a2453bbb62). No reset, seed or fixture is ever run on production.
+
+## Actual production result
+
+Applied order_contact_channels (009), pruning_area_units and other_activity_type successfully. The contact_owner_admin migration was not executed: Supabase returned `status: expired` / `INVALID_ARGUMENT` for its confirmation twice. No alternate SQL path was used to bypass confirmation. Current UPDATE policy remains Super Admin-only, confirmed through pg_policies. Owner/Admin UI changes are therefore held in draft PR #15/#13.
+
+Merged activity PR #14 and verified Vercel production deployment dpl_EDR21Sqc5yrUfst4AzrfX6e4SvoZ, commit 8b5470b2b8a312ff0c775ba7ff24188649738cdc, READY. https://suanjai.vercel.app/ and /sw.js returned HTTP 200 with Other activity, pruning unit selector and expected shell cache. Production metadata confirms contact RLS enabled, no anonymous SELECT, no authenticated DELETE, and both new record-validation paths installed. No production sample records were written. The disposable local PostgreSQL instance was stopped after verification.
+
+Remaining deployment blocker: resolve the expired Supabase confirmation for contact_owner_admin, then release Owner/Admin UI from the pending PR. Do not claim those roles can configure channels until both are live.
