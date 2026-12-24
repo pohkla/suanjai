@@ -564,7 +564,7 @@ main{width:100%;max-width:none;margin-left:0;margin-right:0}
 <div id="orderItemRows"></div>
 <button type="button" class="btn outline" id="addOrderItem">＋ เพิ่มรายการสินค้า</button>
 </div>
-<div class="order-basic-fields"><label class="field">ส่วนลด (บาท)<input id="deliveryDiscount" type="number" min="0" step="0.01" value="0"></label><label class="field">รับชำระแล้ว (บาท)<input id="deliveryPaid" type="number" min="0" step="0.01" value="0"></label></div>
+<div class="order-basic-fields"><label class="field">ส่วนลด (บาท)<input id="deliveryDiscount" type="number" min="0" step="0.01" value="0"></label><div class="field"><label for="deliveryPaid">รับชำระแล้ว (บาท)</label><input id="deliveryPaid" type="number" min="0" step="any" value="0"><label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="deliveryPayFull" type="checkbox" style="width:auto;min-height:auto"> ชำระทั้งหมด <span id="deliveryPayFullAmount" aria-live="polite"></span></label></div></div>
 <section class="order-total-summary" aria-labelledby="orderSummaryTitle"><h3 id="orderSummaryTitle">สรุปยอดออร์เดอร์</h3><div id="deliveryTotalPreview" role="status" aria-atomic="true"></div></section>
 </section>
 <section class="panel"><h2>การส่งสินค้าและรีวิว</h2>
@@ -1179,6 +1179,8 @@ function openDelivery(r){
  $('deliveryPrice').value=r?.pricePerKg??'';
  $('deliveryDiscount').value=r?.discount??0;
  $('deliveryPaid').value=r?.paidAmount??0;
+ $('deliveryPayFull').checked=Boolean(r&&deliveryTotal(r)!==null&&deliveryTotal(r)>0&&deliveryDue(r)<=0.000001);
+ $('deliveryPayFull').dataset.manualPaid=String(r?.paidAmount??0);
  contactChannels.render(r?.contactChannel||'');
  contactChannels.load();
  $('orderContactDetail').value=r?.contactDetail||'';
@@ -1200,6 +1202,15 @@ function closeDelivery(){
  $('deliveryForm').reset();
  show('customers');
 }
+function updateFullPayment(net){
+ const checkbox=$('deliveryPayFull'),paid=$('deliveryPaid');
+ const available=Number.isFinite(net)&&net>=0;
+ checkbox.disabled=!available;
+ $('deliveryPayFullAmount').textContent=available?'('+money(net)+')':'(ยังไม่ระบุยอดสุทธิ)';
+ if(!available&&checkbox.checked){checkbox.checked=false;paid.value=checkbox.dataset.manualPaid||'0';}
+ paid.readOnly=checkbox.checked;
+ if(checkbox.checked)paid.value=String(net);
+}
 function updateDeliveryPreview(){
  updateOrderStockLimits();
  const totals=legacyOrder?{weight:Number($('deliveryWeight').value),gross:Number($('deliveryWeight').value)*Number($('deliveryPrice').value)}:OrderModel.totals(orderItemsFromForm());
@@ -1209,10 +1220,13 @@ function updateDeliveryPreview(){
   row.querySelector('.order-item-total').textContent=money(weight*price);
  }
  if(legacyOrder&&$('deliveryPrice').value===''){
+  updateFullPayment(null);
   $('deliveryTotalPreview').textContent='ยังไม่ระบุราคาขาย';
   return;
  }
- const discount=Number($('deliveryDiscount').value||0),paid=Number($('deliveryPaid').value||0);
+ const discount=Number($('deliveryDiscount').value||0);
+ updateFullPayment(totals.gross-discount);
+ const paid=Number($('deliveryPaid').value||0);
  $('deliveryTotalPreview').innerHTML='<dl class="order-total-values">'+[
   ['น้ำหนักรวม',fmt(totals.weight)+' กก.'],
   ['ยอดขาย',money(totals.gross)],
@@ -1264,6 +1278,7 @@ function resetOrderFilters(){
 $('resetOrderFilters').onclick=$('orderEmptyReset').onclick=resetOrderFilters;
 $('addDelivery').onclick=$('orderEmptyAdd').onclick=()=>openDelivery();
 $('cancelDelivery').onclick=$('backToOrders').onclick=closeDelivery;
+$('deliveryPayFull').onchange=()=>{const checkbox=$('deliveryPayFull');if(checkbox.checked)checkbox.dataset.manualPaid=$('deliveryPaid').value;else $('deliveryPaid').value=checkbox.dataset.manualPaid||'0';updateDeliveryPreview();};
 ['deliveryWeight','deliveryPrice','deliveryDiscount','deliveryPaid'].forEach(id=>$(id).addEventListener('input',updateDeliveryPreview));
 $('deliveryForm').onsubmit=e=>{
  e.preventDefault();
