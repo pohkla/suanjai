@@ -93,7 +93,7 @@ window.OrderModel = {
     return items.every((item,index)=>Math.round(item.weight*1000)<=Math.round(this.available(item,records,orders,gardens,excludeId,items,index)*1000));
   },
   validExtras(order) {
-    if (order.contactChannel !== undefined && !['', 'facebook', 'phone', 'walkin'].includes(order.contactChannel)) return false;
+    if (order.contactChannel !== undefined && !(['', 'facebook', 'line', 'phone', 'walkin'].includes(order.contactChannel) || (typeof order.contactChannel === 'string' && /^custom:.{1,60}$/u.test(order.contactChannel)))) return false;
     for (const [key, limit] of [['contactDetail', 200], ['shippingMethod', 200], ['notes', 2000]]) {
       if (order[key] !== undefined && (typeof order[key] !== 'string' || order[key].length > limit)) return false;
     }
