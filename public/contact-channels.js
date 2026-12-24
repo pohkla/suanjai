@@ -22,7 +22,7 @@ window.createContactChannels=function({api,admin,configured,notify}){
  }
  $('contactSettingsNames').oninput=()=>{editing=true;};
  $('contactSettingsForm').onsubmit=async event=>{
-  event.preventDefault();if(!configured||!admin()||revision===null){notify('ต้องเป็น Super Admin และโหลดการตั้งค่าออนไลน์ก่อน');return;}
+  event.preventDefault();if(!configured||!admin()||revision===null){notify('ต้องเป็น Super Admin, Owner หรือ Admin และโหลดการตั้งค่าออนไลน์ก่อน');return;}
   const button=$('saveContactSettings');button.disabled=true;
   try{const next=model.parse($('contactSettingsNames').value);const rows=await api(endpoint+'?id=eq.1&revision=eq.'+revision,{method:'PATCH',body:{names:next,revision:revision+1},prefer:'return=representation'});if(rows.length!==1)throw Error('การตั้งค่าหรือสิทธิ์เปลี่ยนไป กรุณาเปิดหน้านี้ใหม่ก่อนบันทึก');names=next;revision=rows[0].revision;editing=false;render();$('contactSettingsStatus').textContent='บันทึกช่องทางแล้ว';notify('บันทึกช่องทางแล้ว');}
   catch(e){$('contactSettingsStatus').textContent=e.message;}
